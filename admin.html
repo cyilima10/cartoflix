@@ -1,0 +1,136 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cartoflix Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body{margin:0;background:#101018;color:white;font-family:Arial,sans-serif;padding:25px}
+    main{max-width:850px;margin:auto}
+    h1{color:#ff4545}
+    input,textarea,button{box-sizing:border-box;width:100%;padding:13px;margin:8px 0;border-radius:7px;border:1px solid #444}
+    input,textarea{background:#20202b;color:white}
+    button{background:#ff4545;color:white;font-weight:bold;cursor:pointer;border:0}
+    .panel{background:#191923;padding:20px;border-radius:12px;margin:20px 0}
+    .cartoon{background:#242432;padding:14px;border-radius:8px;margin:12px 0}
+    .hidden{display:none}
+    #message{color:#ffd166}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Cartoflix Admin</h1>
+  <p>Manage your cartoon library.</p>
+
+  <section id="login" class="panel">
+    <h2>Administrator Login</h2>
+    <input id="email" type="email" placeholder="Admin email">
+    <input id="password" type="password" placeholder="Password">
+    <button id="loginBtn">Log in</button>
+  </section>
+
+  <section id="dashboard" class="panel hidden">
+    <h2>Add a Cartoon</h2>
+    <input id="title" placeholder="Cartoon title">
+    <textarea id="description" placeholder="Description"></textarea>
+    <input id="category" placeholder="Category">
+    <input id="thumbnail" placeholder="Thumbnail image URL">
+    <input id="video" placeholder="Video URL">
+    <button id="addBtn">Add Cartoon</button>
+    <button id="logoutBtn">Log out</button>
+    <h2>Your Cartoons</h2>
+    <div id="cartoonList"></div>
+  </section>
+
+  <p id="message"></p>
+</main>
+
+<script>
+const SUPABASE_UR"https://hwklyairrapkpawoqalq.supabase.co/rest/v1/";
+const SUPABASE_KEY = "sb_publishable_upm2PKHa56re9cp_veAqkw_N_0k3lAZ";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const message = document.getElementById("message");
+
+async function loadCartoons(){
+  const {data,error}=await db.from("cartoons").select("*").order("id",{ascending:false});
+  if(error){message.textContent=error.message;return;}
+  const list=document.getElementById("cartoonList");
+  list.innerHTML="";
+  data.forEach(c=>{
+    const item=document.createElement("div");
+    item.className="cartoon";
+    const heading=document.createElement("h3");
+    heading.textContent=c.title;
+    const details=document.createElement("p");
+    details.textContent=c.description || "";
+    const edit=document.createElement("button");
+    edit.textContent="Edit";
+    edit.onclick=()=>editCartoon(c);
+    const remove=document.createElement("button");
+    remove.textContent="Delete";
+    remove.onclick=()=>deleteCartoon(c.id);
+    item.append(heading,details,edit,remove);
+    list.appendChild(item);
+  });
+}
+
+async function checkLogin(){
+  const {data}=await db.auth.getSession();
+  const session=data.session;
+  document.getElementById("login").classList.toggle("hidden",!!session);
+  document.getElementById("dashboard").classList.toggle("hidden",!session);
+  if(session) await loadCartoons();
+}
+
+document.getElementById("loginBtn").onclick=async()=>{
+  const {error}=await db.auth.signInWithPassword({
+    email:document.getElementById("email").value,
+    password:document.getElementById("password").value
+  });
+  message.textContent=error ? error.message : "Login successful.";
+  if(!error) await checkLogin();
+};
+
+document.getElementById("addBtn").onclick=async()=>{
+  const cartoon={
+    title:document.getElementById("title").value,
+    description:document.getElementById("description").value,
+    category:document.getElementById("category").value,
+    thumbnail_url:document.getElementById("thumbnail").value,
+    video_url:document.getElementById("video").value
+  };
+  const {error}=await db.from("cartoons").insert(cartoon);
+  message.textContent=error ? error.message : "Cartoon added.";
+  if(!error){document.querySelectorAll("#dashboard input,#dashboard textarea").forEach(x=>x.value="");await loadCartoons();}
+};
+
+async function editCartoon(c){
+  const title=prompt("New cartoon title:",c.title);
+  if(title===null)return;
+  const description=prompt("New description:",c.description || "");
+  if(description===null)return;
+  const {error}=await db.from("cartoons").update({title,description}).eq("id",c.id);
+  message.textContent=error ? error.message : "Cartoon updated.";
+  if(!error)await loadCartoons();
+}
+
+async function deleteCartoon(id){
+  if(!confirm("Delete this cartoon?"))return;
+  const {error}=await db.from("cartoons").delete().eq("id",id);
+  message.textContent=error ? error.message : "Cartoon deleted.";
+  if(!error)await loadCartoons();
+}
+
+document.getElementById("logoutBtn").onclick=async()=>{
+  await db.auth.signOut();
+  await checkLogin();
+};
+
+db.auth.onAuthStateChange(()=>checkLogin());
+checkLogin();
+</script>
+</body>
+</html>
