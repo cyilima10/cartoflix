@@ -85,7 +85,30 @@ async function checkLogin(){
   if(session) await loadCartoons();
 }
 
-document.getElementById("loginBtn").onclick=async()=>{
+document.getElementById("loginBtn").addEventListener("click", async () => {
+  message.textContent = "Logging in...";
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if (!email || !password) {
+    message.textContent = "Please enter your email and password.";
+    return;
+  }
+
+  const { data, error } = await db.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    message.textContent = "Login failed: " + error.message;
+    return;
+  }
+
+  message.textContent = "Login successful!";
+  await checkLogin();
+});=async()=>{
   const {error}=await db.auth.signInWithPassword({
     email:document.getElementById("email").value,
     password:document.getElementById("password").value
